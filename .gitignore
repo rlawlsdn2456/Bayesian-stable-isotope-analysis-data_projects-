@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+dist/
+_site/
+.venv/
+*_결과/
+run.pkl
