@@ -574,7 +574,7 @@
     h += `<div class="note ${okc ? "ok" : ""}">수렴 진단: R̂ 최댓값 ${maxR.toFixed(3)} (기준 &lt;1.1) · ESS 최솟값 ${Math.round(minE)} · Geweke |z|>1.96 비율 ${(gw * 100).toFixed(0)}% (우연히 약 5%) · LOOic ${r.loo.looic.toFixed(1)} (SE ${r.loo.se_looic.toFixed(1)})</div>`;
     h += r.notes.map((n) => `<div class="note">${esc(n)}</div>`).join("");
     if (!spec.factors.length) h += figure(CH.intervals({ [r.glabel]: r.global }, src, `${r.plan.name}: 식단 기여도 (${r.glabel})`), "");
-    h += `<h4>사전분포와 사후분포 (${esc(r.glabel)})</h4>` + figure(CH.priorPost({ [r.glabel]: r.global }, src, spec.alpha, `${r.plan.name}: 사전·사후분포 (${r.glabel})`), "회색 점선은 Dirichlet 사전분포의 주변분포 Beta(α_k, Σα−α_k), 색 선은 사후분포(세로 점선: 중앙값). 사후분포가 사전분포와 비슷하면 자료가 그 식이원에 대해 정보를 거의 주지 못한 것입니다.");
+    h += `<h4>사전분포와 사후분포 (${esc(r.glabel)})</h4>` + figure(CH.priorPost({ [r.glabel]: r.global }, src, spec.alpha, `${r.plan.name}: 사전·사후분포 (${r.glabel})`), "회색 점선은 Dirichlet 사전분포의 주변분포 Beta(α_k, Σα−α_k), 색 선은 사후분포(세로 점선: 중앙값), y축은 확률밀도입니다. 밀도 값 자체는 결과 엑셀의 '사전사후_밀도' 시트에 있습니다. 사후분포가 사전분포와 비슷하면 자료가 그 식이원에 대해 정보를 거의 주지 못한 것입니다.");
     if (!r.plan.baselineFor) h += `<details><summary>사후 식단비율 쌍 그림(pairs plot)</summary>${figure(CH.pairs(r.global, src, `${r.plan.name}: 사후 식단비율 쌍 그림`), "강한 음의 상관은 동위원소로 구별이 어려운 식이원 쌍을 뜻합니다(MixSIAR plot_post_pairs). 이런 쌍은 결합해 해석하세요.")}</details>`;
     h += `<h4>식단 기여도 (${esc(r.glabel)})</h4>` + table(r.tables.global);
     spec.factors.forEach((fac, fi) => {
@@ -813,6 +813,8 @@
       for (const [k, rows] of Object.entries(r.tables)) { if (!rows.length) continue; aoa.push([`[${k}]`]); const cols = Object.keys(rows[0]); aoa.push(cols); for (const row of rows) aoa.push(cols.map((c) => row[c])); aoa.push([]); }
       X.utils.book_append_sheet(out, X.utils.aoa_to_sheet(aoa), name(r.plan.name));
     }
+    const dens = state.results.filter((r) => !r.error).flatMap((r) => CH.densityRows({ [r.glabel]: r.global }, r.spec.sources, r.spec.alpha).map((row) => Object.assign({ "분석": r.plan.name }, row)));
+    if (dens.length) add("사전사후_밀도", dens);
     const indRows = state.results.filter((r) => !r.error && r.isIndividual).flatMap((r) => r.tables.individual.map((row) => Object.assign({ "분석": r.plan.name }, row)));
     if (indRows.length) add("개체별_식단", indRows);
     const maps = mapExports();
@@ -820,13 +822,20 @@
     add("방법", [{ "방법 서술": methodsText() }]);
     return new Blob([X.write(out, { type: "array", bookType: "xlsx", compression: true })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }
+  /** Prior/posterior density curves of the base level, compact: {x, level, prior: {source: [..]}, posterior: {source: [..]}}. */
+  function densityJson(r) {
+    const rows = CH.densityRows({ [r.glabel]: r.global }, r.spec.sources, r.spec.alpha); const o = { x: [], level: r.glabel, alpha: r.spec.alpha, prior: {}, posterior: {} };
+    for (const row of rows) { const s = row["식이원"]; if (s === r.spec.sources[0]) o.x.push(row["기여도 x"]); (o.prior[s] = o.prior[s] || []).push(+row["사전밀도"].toPrecision(5)); (o.posterior[s] = o.posterior[s] || []).push(+row["사후밀도"].toPrecision(5)); }
+    return o;
+  }
   function summaryJson() {
     const wb = state.wb;
     return JSON.stringify({ input: state.fileName, tracers: wb.tracers, sources: Object.keys(wb.sources), settings: wb.settings, issues: wb.issues, findings: findings().map(stripTags), methods: methodsText(),
       comparisons: state.comparisons, run: state.runInfo,
       analyses: state.results.map((r) => r.error ? { name: r.plan.name, ok: false, error: r.error } : { name: r.plan.name, ok: true, n: r.ids.length, looic: r.loo.looic, se_looic: r.loo.se_looic, notes: r.notes,
         factors: r.spec.factors.map((x) => ({ name: x.name, random: x.random, levels: x.labels })), continuous: r.spec.continuous ? r.spec.continuous.name : null,
-        tables: Object.fromEntries(Object.entries(r.tables).filter(([k]) => k !== "individual" && k !== "diagnostics")) }) }, null, 1);
+        tables: Object.fromEntries(Object.entries(r.tables).filter(([k]) => k !== "individual" && k !== "diagnostics")),
+        density: densityJson(r) }) }, null, 1);
   }
   const base = () => (state.fileName || "diet").replace(/\.[^.]+$/, "");
 

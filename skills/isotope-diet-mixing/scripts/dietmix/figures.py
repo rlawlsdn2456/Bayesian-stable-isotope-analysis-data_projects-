@@ -18,6 +18,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 from scipy import stats  # noqa: E402
 
@@ -407,6 +408,22 @@ def individual_plot(ind: np.ndarray, ids: List[str], sources: List[str], title: 
 # ---------------------------------------------------------------------------
 
 
+DENS_GRID = 0.002 + 0.996 * np.arange(121) / 120
+
+
+def density_table(p: np.ndarray, sources: List[str], alpha: np.ndarray, level: str = "",
+                  grid: np.ndarray = DENS_GRID) -> pd.DataFrame:
+    """Values behind prior_posterior: Dirichlet-marginal Beta prior pdf and reflected-KDE posterior density."""
+    a0 = float(np.sum(alpha))
+    rows = []
+    for k, s in enumerate(sources):
+        prior = stats.beta(alpha[k], a0 - alpha[k]).pdf(grid)
+        post = _kde(p[:, k], grid)
+        rows.append(pd.DataFrame({"수준": level, "식이원": s, "기여도 x": np.round(grid, 4),
+                                  "사전밀도": prior, "사후밀도": post}))
+    return pd.concat(rows, ignore_index=True)
+
+
 def prior_posterior(p: np.ndarray, sources: List[str], alpha: np.ndarray, title: str):
     """Small multiples: Dirichlet prior marginal (grey) vs posterior density per source."""
     K = len(sources)
@@ -428,8 +445,10 @@ def prior_posterior(p: np.ndarray, sources: List[str], alpha: np.ndarray, title:
         ax.set_title(f"{s}  (중앙값 {np.median(p[:, k]):.2f})", fontsize=9.5)
         ax.set_xlim(0, 1)
         ax.set_ylim(bottom=0, top=max(post.max(), min(prior.max(), post.max() * 3)) * 1.08)
-        ax.set_yticks([])
+        ax.tick_params(axis="y", labelsize=8)
         ax.grid(axis="y", visible=False)
+        if k % cols == 0:
+            ax.set_ylabel("확률밀도", fontsize=8.5)
     for k in range(K, rows * cols):
         axes[k // cols][k % cols].set_visible(False)
     axes[0][0].legend(loc="upper right", fontsize=8)

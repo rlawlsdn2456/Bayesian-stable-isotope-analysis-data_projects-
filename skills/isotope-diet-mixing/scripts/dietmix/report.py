@@ -579,7 +579,7 @@ def _analysis_html(r, figs, num, toc, wb=None) -> str:
     H.append("<h4>사전분포와 사후분포 (" + ESC(gl) + ")</h4>")
     H.append(fig_html(figs.add(F.prior_posterior(g, src, spec.alpha, f"{r.plan.name}: 사전·사후분포 ({gl})"),
                                f"{key}_priorpost", "사전분포 대비 사후분포",
-                               "회색 점선은 Dirichlet 사전분포의 주변분포, 색 선은 사후분포(세로선: 중앙값)"), num))
+                               "회색 점선은 Dirichlet 사전분포의 주변분포, 색 선은 사후분포(세로선: 중앙값), y축은 확률밀도. 밀도 값은 results.xlsx의 사전사후_밀도 시트"), num))
     H.append(fig_html(figs.add(F.pair_plot(g, src, f"{r.plan.name}: 사후 식단비율 쌍 그림"), f"{key}_pairs",
                                "사후 식단비율 쌍 그림(pairs plot)",
                                "강한 음의 상관은 동위원소로 구별이 어려운 식이원 쌍을 뜻합니다", raster=True), num))
@@ -736,6 +736,13 @@ def write_excel(out, path: str, desc: pd.DataFrame) -> str:
                 label.to_excel(xw, sheet_name=sh, index=False, header=False, startrow=row)
                 t.to_excel(xw, sheet_name=sh, index=False, startrow=row + 1)
                 row += len(t) + 3
+        dens = [F.density_table(r.arrays["global"], r.spec.sources.names, r.spec.alpha,
+                                r.tables["global"]["수준"].iloc[0]).assign(분석=r.plan.name)
+                for r in out.results if r.ok]
+        if dens:
+            d = pd.concat(dens, ignore_index=True)
+            d[["분석"] + [c for c in d.columns if c != "분석"]].to_excel(
+                xw, sheet_name=_sheet_name("사전사후_밀도", used), index=False)
         pd.DataFrame({"방법 서술": [methods_text(out)]}).to_excel(xw, sheet_name=_sheet_name("방법", used), index=False)
     return path
 
@@ -769,6 +776,11 @@ def write_json(out, path: str) -> str:
                 "tables": {k: v.to_dict("records") for k, v in r.tables.items()
                            if k not in ("individual", "diagnostics")},
             })
+            dt = F.density_table(r.arrays["global"], r.spec.sources.names, r.spec.alpha)
+            a["density"] = {"x": [float(x) for x in F.DENS_GRID], "level": r.tables["global"]["수준"].iloc[0],
+                            "alpha": [float(x) for x in r.spec.alpha],
+                            "prior": {s: [float(f"{v:.5g}") for v in g["사전밀도"]] for s, g in dt.groupby("식이원", sort=False)},
+                            "posterior": {s: [float(f"{v:.5g}") for v in g["사후밀도"]] for s, g in dt.groupby("식이원", sort=False)}}
         data["analyses"].append(a)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1, default=lambda o: float(o) if isinstance(o, np.floating) else str(o))

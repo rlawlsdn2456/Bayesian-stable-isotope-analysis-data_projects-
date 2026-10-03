@@ -399,5 +399,22 @@ console.log(JSON.stringify(out));
         self.assertEqual({k: tuple(v) for k, v in res["centres"].items()}, dict(getattr(wb, "region_centres", {})))
 
 
+class DensityExportTests(unittest.TestCase):
+    def test_prior_posterior_density_table(self):
+        from dietmix import figures as F
+        rng = np.random.default_rng(1)
+        p = rng.dirichlet([8, 3, 1], size=4000)
+        t = F.density_table(p, ["a", "b", "c"], np.ones(3), "전체")
+        self.assertEqual(len(t), 3 * len(F.DENS_GRID))
+        self.assertEqual(list(t.columns), ["수준", "식이원", "기여도 x", "사전밀도", "사후밀도"])
+        for s, g in t.groupby("식이원"):
+            x = g["기여도 x"].to_numpy()
+            # prior is the Dirichlet(1,1,1) marginal Beta(1, 2) = 2(1-x)
+            np.testing.assert_allclose(g["사전밀도"], 2 * (1 - x), rtol=1e-6)
+            area = float(np.sum(np.diff(x) * (g["사후밀도"].to_numpy()[1:] + g["사후밀도"].to_numpy()[:-1]) / 2))
+            self.assertGreater(area, 0.85)
+            self.assertLess(area, 1.02)
+
+
 if __name__ == "__main__":
     unittest.main()

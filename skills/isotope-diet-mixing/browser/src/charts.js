@@ -204,13 +204,23 @@
     return grid.map((x) => { let s = 0; for (let b = 0; b < bins; b++) { if (!hist[b]) continue; const c = (b + 0.5) / bins; for (const y of [c, -c, 2 - c]) { const u = (x - y) / h; if (u > -5 && u < 5) s += hist[b] * Math.exp(-0.5 * u * u); } } return s / (n * h * Math.sqrt(2 * Math.PI)); });
   }
 
+  const DENS_GRID = Array.from({ length: 121 }, (_, i) => 0.002 + 0.996 * i / 120);
+  /** Density values behind priorPost: one row per grid point x source x level (prior Beta pdf, posterior reflected KDE). */
+  function densityRows(named, sources, alpha, grid = DENS_GRID) {
+    const A = alpha.reduce((a, b) => a + b, 0), rows = [];
+    for (const lab of Object.keys(named)) sources.forEach((s, k) => {
+      const post = kde01(Array.from(named[lab], (p) => p[k]), grid);
+      grid.forEach((x, i) => rows.push({ "수준": lab, "식이원": s, "기여도 x": +x.toFixed(4), "사전밀도": betaPdf(x, alpha[k], A - alpha[k]), "사후밀도": post[i] }));
+    });
+    return rows;
+  }
   /** Prior (Dirichlet marginal Beta) vs posterior densities, one panel per source. named: {label: [Float64Array(K)]} */
   function priorPost(named, sources, alpha, title) {
     const K = sources.length, cols = Math.min(K, 3), rowsN = Math.ceil(K / cols);
-    const pw = 220, ph = 130, gx = 34, gy = 56, L = 30, T = 64;
+    const pw = 220, ph = 130, gx = 44, gy = 56, L = 40, T = 64;
     const W = L + cols * (pw + gx), H = T + rowsN * (ph + gy) + 10;
     const labs = Object.keys(named).slice(0, 8); const A = alpha.reduce((a, b) => a + b, 0);
-    const grid = Array.from({ length: 121 }, (_, i) => 0.002 + 0.996 * i / 120);
+    const grid = DENS_GRID;
     let g = svgOpen(W, H, title) + text(0, 16, title, { fill: "var(--ink)", weight: 600, size: 13 });
     g += legend([{ label: `사전분포 Dirichlet(α) 주변분포`, color: "var(--muted)" }].concat(labs.map((l, i) => ({ label: `사후: ${l}`, color: series(i) }))), 0, 40, W).svg;
     sources.forEach((s, k) => {
@@ -220,7 +230,9 @@
       const ymax = Math.max(1e-9, ...posts.flat(), ...prior.filter(Number.isFinite).map((v) => Math.min(v, 12))) * 1.08;
       const X = scale(0, 1, ox, ox + pw), Y = scale(0, ymax, oy + ph, oy);
       g += text(ox, oy - 8, s, { fill: "var(--ink)", weight: 600, size: 12 });
-      g += `<line x1="${ox}" x2="${ox + pw}" y1="${oy + ph}" y2="${oy + ph}" stroke="var(--axis)"/>`;
+      g += `<line x1="${ox}" x2="${ox + pw}" y1="${oy + ph}" y2="${oy + ph}" stroke="var(--axis)"/><line x1="${ox}" x2="${ox}" y1="${oy}" y2="${oy + ph}" stroke="var(--axis)"/>`;
+      const ys = niceTicks(0, ymax, 4).filter((t) => t <= ymax);
+      for (const t of ys) g += `<line x1="${ox - 3}" x2="${ox}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--axis)"/>` + text(ox - 5, Y(t) + 3.5, +t.toFixed(2), { anchor: "end", fill: "var(--muted)", size: 9 });
       for (const t of [0, 0.25, 0.5, 0.75, 1]) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${oy}" y2="${oy + ph}" stroke="var(--grid)"/>` + text(X(t), oy + ph + 14, t, { anchor: "middle", fill: "var(--muted)", size: 9.5 });
       const line = (ys) => grid.map((x, i) => `${X(x).toFixed(1)},${Y(Math.min(ys[i], ymax)).toFixed(1)}`).join(" ");
       g += `<polyline points="${line(prior)}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
@@ -231,7 +243,7 @@
         g += `<line x1="${X(med)}" x2="${X(med)}" y1="${oy}" y2="${oy + ph}" stroke="${series(i)}" stroke-width="1" stroke-dasharray="2 2"/>`;
       });
     });
-    g += text(0, H - 4, "x축: 식단 기여도 비율 · 점선(회색): 사전분포 · 실선: 사후분포(KDE), 세로 점선: 사후 중앙값", { fill: "var(--muted)", size: 10.5 });
+    g += text(0, H - 4, "x축: 식단 기여도 비율, y축: 확률밀도 · 점선(회색): 사전분포 · 실선: 사후분포(KDE), 세로 점선: 사후 중앙값", { fill: "var(--muted)", size: 10.5 });
     return g + "</svg>";
   }
 
@@ -384,5 +396,5 @@
     return g + "</svg>";
   }
 
-  root.DietCharts = { isospace, intervals, forest, ribbons, dateRidges, individuals, priorPost, pairs, indivColumns, stackBars, map, mapExtent, viridis, isoLabel, esc };
+  root.DietCharts = { isospace, intervals, forest, ribbons, dateRidges, individuals, priorPost, densityRows, pairs, indivColumns, stackBars, map, mapExtent, viridis, isoLabel, esc };
 })(typeof self !== "undefined" ? self : this);
