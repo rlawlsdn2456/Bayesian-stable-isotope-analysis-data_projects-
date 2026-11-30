@@ -1,4 +1,4 @@
-"""Numerical checks for the isotope diet-mixing skill (skills/isotope-diet-mixing)."""
+"""Numerical checks for dietmix (Python engine, browser engine and workbook rules)."""
 
 import json
 import math
@@ -12,7 +12,7 @@ import unittest
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(ROOT, "skills", "isotope-diet-mixing")
+SKILL = ROOT
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 
 from dietmix import dataset, diagnostics as dg, pipeline, radiocarbon as rc, report  # noqa: E402
@@ -220,8 +220,9 @@ class GradientTests(unittest.TestCase):
         from dietmix.model import CompiledModel, Continuous
         base, _ = simulated_spec(n=24)
         rng = np.random.default_rng(5)
-        for err in ("resid*process", "process", "resid"):
-            spec = ModelSpec(tracers=base.tracers, X=base.X, ids=base.ids, sources=base.sources, tdf_mean=base.tdf_mean,
+        conc_src = Sources(base.sources.names, base.sources.mean, base.sources.sd, base.sources.n, np.abs(rng.normal(1, 0.4, (4, 2))))
+        for err, src in [(e, s) for e in ("resid*process", "process", "resid") for s in (base.sources, conc_src)]:
+            spec = ModelSpec(tracers=base.tracers, X=base.X, ids=base.ids, sources=src, tdf_mean=base.tdf_mean,
                              tdf_sd=base.tdf_sd, error=err, continuous=Continuous("x", rng.normal(size=24)),
                              factors=[base.factors[0], Factor("r", [str(i) for i in range(6)], np.arange(24) % 6, random=True)])
             cm = CompiledModel(spec)
@@ -414,6 +415,59 @@ class DensityExportTests(unittest.TestCase):
             area = float(np.sum(np.diff(x) * (g["사후밀도"].to_numpy()[1:] + g["사후밀도"].to_numpy()[:-1]) / 2))
             self.assertGreater(area, 0.85)
             self.assertLess(area, 1.02)
+
+
+class EngineParityTests(unittest.TestCase):
+    """Python and browser engines evaluate the same log posterior (all error structures,
+    fixed + random factors, continuous covariate, 3 tracers, concentration dependence)."""
+
+    def test_python_and_js_log_posterior_agree(self):
+        from dietmix.hmc import logpost_grad
+        from dietmix.model import CompiledModel, Continuous
+        base, _ = simulated_spec(n=24)
+        rng = np.random.default_rng(11)
+        X3 = np.c_[base.X, rng.normal(10, 1, 24)]
+        mean3 = np.c_[base.sources.mean, rng.normal(10, 1, 4)]
+        sd3 = np.c_[base.sources.sd, np.ones(4)]
+        tm3, ts3 = np.c_[base.tdf_mean, np.zeros(4)], np.c_[base.tdf_sd, np.full(4, 0.3)]
+        xc = rng.normal(size=24)
+        rand = Factor("r", [str(i) for i in range(6)], np.arange(24) % 6, random=True)
+        cases = []
+        for err in ("resid*process", "process", "resid"):
+            for conc in (None, np.abs(rng.normal(1, 0.3, (4, 3)))):
+                spec = ModelSpec(tracers=["a", "b", "c"], X=X3, ids=base.ids, sources=Sources(base.sources.names, mean3, sd3, base.sources.n, conc),
+                                 tdf_mean=tm3, tdf_sd=ts3, error=err, continuous=Continuous("x", xc), factors=[base.factors[0], rand])
+                cm = CompiledModel(spec)
+                th = cm.initial(rng) + rng.normal(0, 0.2, cm.D)
+                cases.append((spec, cm, th))
+        js_specs = [{"name": "t", "tracers": s.tracers, "ids": s.ids, "X": s.X.tolist(), "sources": s.sources.names,
+                     "srcMean": s.sources.mean.tolist(), "srcSd": s.sources.sd.tolist(), "srcN": s.sources.n.tolist(),
+                     "conc": None if s.sources.conc is None else s.sources.conc.tolist(), "tdfMean": s.tdf_mean.tolist(), "tdfSd": s.tdf_sd.tolist(),
+                     "factors": [{"key": f.name, "name": f.name, "labels": f.labels, "index": f.index.tolist(), "random": f.random, "parent": None} for f in s.factors],
+                     "continuous": {"key": "x", "name": "x", "values": xc.tolist(), "center": float(xc.mean()), "scale": float(xc.std(ddof=1))},
+                     "error": s.error, "alpha": [1.0] * 4, "th": th.tolist()} for s, _, th in cases]
+        tmp = tempfile.mkdtemp()
+        try:
+            with open(os.path.join(tmp, "specs.json"), "w") as fh:
+                json.dump(js_specs, fh)
+            script = os.path.join(tmp, "p.js")
+            with open(script, "w") as fh:
+                fh.write(f"""
+const D = require({json.dumps(os.path.join(SKILL, 'browser', 'src', 'engine.js'))});
+const specs = require({json.dumps(os.path.join(tmp, 'specs.json'))});
+console.log(JSON.stringify(specs.map((s) => {{ const cm = D.compile(s); const th = Float64Array.from(s.th); const g = new Float64Array(th.length);
+  const v = D.logpostGrad(cm, th, g); const ll = Array.from(cm.loglik(th, null, new Float64Array(cm.N)));
+  return {{ D: cm.D, v, g: Array.from(g), ll }}; }})));
+""")
+            res = json.loads(subprocess.run(["node", script], capture_output=True, text=True, check=True).stdout)
+        finally:
+            shutil.rmtree(tmp)
+        for (spec, cm, th), r in zip(cases, res):
+            self.assertEqual(r["D"], cm.D)
+            np.testing.assert_allclose(r["ll"], cm.loglik_fast(th), rtol=1e-9, atol=1e-9)
+            v, g = logpost_grad(cm, th)
+            self.assertAlmostEqual(r["v"], v, places=7)
+            np.testing.assert_allclose(r["g"], g, rtol=1e-7, atol=1e-7)
 
 
 if __name__ == "__main__":

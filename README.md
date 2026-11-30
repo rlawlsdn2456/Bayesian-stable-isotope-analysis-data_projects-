@@ -1,38 +1,170 @@
-# 동위원소 식단 기여도 베이지안 분석 (isotope-diet-mixing)
+# dietmix — browser-based Bayesian stable isotope mixing model
 
-고고학 인골·동물유체·식물의 안정동위원소(δ13C, δ15N, 선택 δ34S) 엑셀을 넣으면 **MixSIAR 구조의 베이지안 혼합모형**으로 식이원별 식단 기여도를 추정하고, 성별·연령·신장·병리·종·시기·방사성탄소연대(IntCal20)·지역에 따른 차이를 사후확률·신용구간·PSIS-LOO로 비교해 그림·표·한국어 보고서를 만듭니다. R·JAGS 없이 실행됩니다.
+**dietmix** estimates the proportional contribution of food sources to consumer diets from stable isotope data (δ¹³C, δ¹⁵N, optionally δ³⁴S). It follows the model structure of MixSIAR (Stock et al. 2018) and is validated against the R package MixSIAR 3.1.12 (see [Validation](#validation)). It runs in a web browser, and nothing is uploaded to a server. A Python engine with the same model is included for scripted analyses.
 
-## 쓰는 방법
+## Use it — no sign-up, free for everyone
 
-| 방법 | 시작 |
-|:---|:---|
-| 브라우저 앱 | `skills/isotope-diet-mixing/browser/diet_mixing_app.html`을 Chrome·Edge로 열고 엑셀을 끌어 놓기 (계산은 브라우저 안에서만) |
-| Python 명령 | `pip install -r requirements.txt` 후 `python skills/isotope-diet-mixing/scripts/run_diet_analysis.py 자료.xlsx -o 결과 --run short` |
-| Claude 스킬 | Claude Code에서 이 저장소를 열면 `.claude/skills/isotope-diet-mixing`이 인식됩니다. claude.ai에서는 `python skills/isotope-diet-mixing/scripts/package_skill.py`로 만든 `dist/isotope-diet-mixing.zip`을 설정 → 기능 → 스킬에 올립니다. |
-| 동북아 통합 DB | `python skills/isotope-diet-mixing/scripts/import_neasia_db.py 통합DB.xlsx -o 입력.xlsx` → 지역별 모형이 구성된 입력 엑셀 |
+| | |
+|---|---|
+| **Online** | **https://rlawlsdn2456.github.io/dietmix/** — open it in any recent browser on a computer, tablet or phone. There is no account or sign-up, and your data never leave your browser. |
+| **QR code** | <img src="docs/qr-dietmix.png" width="160" alt="QR code for https://rlawlsdn2456.github.io/dietmix/"> A printable card for posters, slides and handouts is in [`docs/dietmix-share-card.png`](docs/dietmix-share-card.png). |
+| **Download (offline)** | [Download ZIP](https://github.com/rlawlsdn2456/dietmix/archive/refs/heads/main.zip), unzip it and open `index.html`. |
+| **Licence** | [MIT](LICENSE): free use, copying, modification and redistribution, including commercial use, as long as the copyright notice is kept. Terms of use: [`TERMS.md`](TERMS.md) (Korean / English). |
 
-## 주요 기능
+- **Version:** 0.4.0 · **Author:** Jinwoo Kim (National Research Institute of Gaya Cultural Heritage, Korea)
 
-- MixSIAR 모형 구조: Dirichlet 사전분포, ILR 공간의 고정·무작위·연속효과, 식이원 평균·분산 추정, 잔차×과정 오차, 농도의존, 사후 식이원 결합
-- 표본추출: 해석적 기울기를 쓰는 NUTS(No-U-Turn sampler); 농도의존 모형은 적응형 블록 Metropolis
-- 진단: 분할 R̂, ESS, Geweke, PSIS-LOO, 혼합다각형 모의실험, 다봉 사후분포의 체인별 중앙값 표
-- 자료 처리: 콜라겐 품질관리, 탄화·Suess 보정, IntCal20/Marine20 연대 보정, 식이원 묶기·빼기(`식이원분류` 시트), 유적 좌표(`유적좌표` 시트)
-- 결과: 사전·사후분포 그림, 쌍 그림, 개체별 식단(개체 무작위효과) 막대·표, 지역·유적 식단 지도(Natural Earth 기본도), 한국어 HTML 보고서·XLSX·JSON
+> **한국어 안내.** 탄소·질소(선택적으로 황) 안정동위원소 자료로 식자원 기여도를 추정하는 베이지안 혼합모형입니다. MixSIAR(Stock et al. 2018)의 모형 구조를 JavaScript와 Python으로 구현했고, R MixSIAR 3.1.12와 같은 입력으로 비교 검증했습니다(아래 Validation). 웹 브라우저 안에서만 계산하므로 자료가 외부로 전송되지 않습니다.
+>
+> **바로 쓰기:** 회원가입 없이 https://rlawlsdn2456.github.io/dietmix/ 에 접속하거나 위 QR 코드를 휴대폰으로 찍습니다. 인터넷 없이 쓰려면 저장소를 내려받아(Download ZIP) 압축을 풀고 `index.html`을 크롬·엣지·파이어폭스로 엽니다. 누구나 무료로 쓰고 고치고 재배포할 수 있습니다(MIT 라이선스, 이용 조건은 [`TERMS.md`](TERMS.md)). 엑셀 입력 양식은 [`docs/input_format.md`](docs/input_format.md)와 [`docs/excel_template.md`](docs/excel_template.md), 모형 설명은 [`docs/model.md`](docs/model.md), 결과 해석은 [`docs/interpretation.md`](docs/interpretation.md)에 있습니다. 앱의 「예제 엑셀 받기」로 빈 양식과 예제를 받을 수 있습니다.
 
-자세한 사용법: [docs/DIET_MIXING.md](docs/DIET_MIXING.md) · 스킬 본문: [skills/isotope-diet-mixing/SKILL.md](skills/isotope-diet-mixing/SKILL.md)
+## What it does
 
-## 검증
+- **Model.** A Dirichlet prior on source proportions, up to two fixed or random factors (nested or not) and one continuous covariate in ILR space. Source means and precisions are estimated from their summaries, and trophic discrimination factors (TDF) are set per source. Concentration dependence is optional. The error structure is `resid*process` (MixSIAR default), `process` (MixSIR) or `resid`.
+- **Sampling.** Every model, concentration-dependent ones included, uses a No-U-Turn Sampler (NUTS) with analytic gradients and an adapted mass matrix, 3 chains. Run lengths match MixSIAR's presets:
+
+  | Preset | Iterations | Burn-in | Thin |
+  |---|---|---|---|
+  | test | 1,000 | 500 | 1 |
+  | very short | 10,000 | 5,000 | 5 |
+  | short | 50,000 | 25,000 | 25 |
+  | normal | 100,000 | 50,000 | 50 |
+  | long | 300,000 | 200,000 | 100 |
+
+- **Checks before fitting.** Collagen quality (C:N), the mixing-polygon simulation (Smith et al. 2013), underdetermined models (more sources than isotopes + 1), and pairs of sources that cannot be told apart once TDF is added.
+- **Results.** For each source and group the report gives the posterior mean, SD, 50% and 95% credible intervals, and pairwise differences with P(A>B). It also includes:
+  - prior vs posterior density plots, with the density values exported;
+  - pairs plots and individual diets;
+  - *a posteriori* combination of sources, with the effective prior this implies;
+  - convergence diagnostics (split R̂, effective sample size, Geweke);
+  - model comparison by PSIS-LOO;
+  - radiocarbon calibration (IntCal20, Marine20, mixed curves) and dates as a covariate;
+  - maps of site means and diets.
+- **Outputs.** A self-contained HTML report, an Excel workbook and a JSON summary.
+
+## How to use
+
+### In the browser
+
+1. Open `index.html` (or the GitHub Pages link) in a recent desktop browser.
+2. Upload an Excel workbook. The format is in [`docs/input_format.md`](docs/input_format.md). The app also offers a blank template and a built-in synthetic example, and `examples/primorye_korea_mix_input.xlsx` is a complete real example.
+3. Check the data report and the analysis plan. Choose a run length (`normal` or `long` for publication) and a random seed, then run.
+4. Download the report, the results workbook and the JSON summary.
+
+The page loads SheetJS (`xlsx` 0.18.5) from cdnjs to read and write Excel files. Everything else is inside `index.html`.
+
+### From Python (scripted or batch runs)
 
 ```bash
-python -m unittest discover -s tests -p 'test_dietmix.py' -v
+pip install -r requirements.txt
+python scripts/run_diet_analysis.py examples/primorye_korea_mix_input.xlsx -o out --run normal --seed 1
+python scripts/run_diet_analysis.py my_data.xlsx --check     # validate the workbook and print the plan only
 ```
 
-모의 자료 복원, 기울기 유한차분 검사(Python·JavaScript), PSIS-LOO·ESS 이론값, IntCal20 참고값, 엑셀 규칙, Python·JavaScript 엔진 일치를 확인합니다(Node.js가 있으면 엔진 일치 시험도 실행).
+This writes `out/report.html`, `out/results.xlsx`, `out/summary.json` and the figures. `scripts/make_template.py` writes the blank template, and `scripts/export_mixsiar.py` converts a workbook into MixSIAR's CSV inputs so the same model can be run in R.
 
-## 웹에 공개 (GitHub Pages)
+### From Node.js
 
-`.github/workflows/pages.yml`이 `main`에 반영될 때 앱을 빌드해 배포합니다. 저장소 Settings → Pages → Source를 **GitHub Actions**로 한 번 설정하세요(비공개 저장소의 Pages는 유료 요금제 필요).
+`engine/dietmix-engine.js` is the browser engine as a stand-alone file with no dependencies:
 
-## 라이선스와 출처
+```js
+const DietMix = require("./engine/dietmix-engine.js");
+console.log(DietMix.VERSION); // 0.4.0
+```
 
-GNU GPL v2 (`LICENSE`). MixSIAR(Stock & Semmens)의 모형 구조를 독립 구현했으며 MixSIAR·JAGS 코드는 포함하지 않습니다. 보정곡선·기본도 등의 출처는 `THIRD_PARTY_NOTICES.md`를 보세요.
+`validation/js_run.js` shows a complete fit: load a workbook, build the model, run the chains and summarise.
+
+## Validation
+
+Five models were fitted with **identical inputs** in R MixSIAR 3.1.12 (JAGS 4.3.2), the dietmix Python engine and the dietmix browser engine. All were run at the `normal` run length (100,000 iterations, 3 chains), and the two slow-mixing ones (*lake*, *geese*) also at `long`. Four use MixSIAR's own example data and one is an archaeological model. MixSIAR was also run a second time with a different seed, to show how much two runs of the same R program differ.
+
+| Model | Estimates | MixSIAR vs MixSIAR (seed 1 vs 2) | dietmix Python vs MixSIAR | dietmix browser vs MixSIAR | 95% CrI width, dietmix / MixSIAR | max R̂: MixSIAR / Python / browser | time (s): MixSIAR / Python / browser |
+|---|---|---|---|---|---|---|---|
+| Primorye coastal humans (paper model A): fixed factor, 4 levels, 5 sources, n = 28 | 20 | 1.33 (max 5.3) | 0.24 (max 0.8) | 0.40 (max 1.6) | 1.00 / 0.99 | 1.10 / 1.00 / 1.01 | 652 / 85 / 20 |
+| MixSIAR *killer whale*: no factor, 5 sources (more than isotopes + 1) | 5 | 0.20 (max 0.5) | 0.46 (max 1.1) | 0.31 (max 0.6) | 1.02 / 0.96 | 1.02 / 1.00 / 1.01 | 180 / 36 / 5 |
+| MixSIAR *Palmyra*: fixed factor, 3 sources | 9 | 0.13 (max 0.4) | 0.27 (max 0.8) | 0.10 (max 0.2) | 1.00 / 0.99 | 1.04 / 1.00 / 1.00 | 1323 / 17 / 4 |
+| MixSIAR *lake*: continuous covariate, residual error only | 63 | 3.90 (max 9.4) | 2.40 (max 6.3) | 4.75 (max 12.4) | 0.95 / 1.02 | 1.02 / 1.09 / 1.34 | 79 / 89 / 12 |
+| *lake* at `long` (300,000 iterations) | 63 | 1.50 (max 3.4) | 1.60 (max 5.5) | 2.83 (max 7.5) | 1.00 / 0.98 | 1.05 / 1.03 / 1.10 | 619 / 424 / 42 |
+| MixSIAR *geese*: fixed factor, 8 levels, concentration dependence, residual error only | 32 | 0.53 (max 1.9) | 1.36 (max 4.7) | 1.47 (max 4.9) | 0.92 / 0.91 | 1.19 / 1.03 / 1.03 | 1479 / 162 / 67 |
+| *geese* at `long` (300,000 iterations) | 32 | 0.26 (max 1.4) | 0.89 (max 4.3) | 0.49 (max 4.6) | 0.93 / 0.96 | 1.07 / 1.08 / 1.03 | 4323 / 145 / 84 |
+
+![dietmix vs MixSIAR](validation/results/dietmix_vs_mixsiar.png)
+
+Differences are absolute differences in posterior means, in percentage points (pp); the numbers in brackets are the largest single difference. The CrI width column is the median ratio of 95% credible-interval widths (Python / browser). Timings are wall-clock seconds for 3 chains on one CPU core each (MixSIAR runs its chains in sequence).
+
+How to read the table:
+
+- **Default models.** On the models archaeologists use most (`resid*process` error, fixed or random factors), dietmix differs from MixSIAR by 0.1–0.5 pp on average. That is the same order as MixSIAR differs from itself when only the random seed changes (0.1–1.3 pp). The credible intervals have the same width (ratio 0.96–1.02), and dietmix is 5–330 times faster.
+- **Hard posteriors.** On the Primorye model and on *geese* at `normal`, MixSIAR had not converged (R̂ 1.10–1.19) while dietmix had (R̂ ≤ 1.03). On the Primorye model the two MixSIAR runs disagree with each other (1.3 pp) more than dietmix disagrees with MixSIAR (0.2–0.4 pp). On *geese*, dietmix differs from MixSIAR by about 1.4 pp, and its intervals are about 8% narrower. The differences sit on the Enteromorpha–*U. lactuca* ridge, where JAGS mixes slowly. At `long` the gap shrinks to 0.5–0.9 pp.
+  - The *lake* (continuous covariate) and *geese* (concentration dependence) posteriors have long ridges or two modes. Both programs need the `long` run length there.
+  - At `long`, dietmix's mean differences (0.5–2.8 pp) are close to MixSIAR's own seed-to-seed differences (0.3–1.5 pp).
+  - For such models, use `long` and check that R̂ < 1.1. The report also shows a per-chain table whenever R̂ > 1.1.
+- **Raw source data.** MixSIAR's `raw` source mode fits the full covariance of individual source samples. dietmix, like MixSIAR's `means` mode, uses the source mean, SD and n. This choice alone moves *Palmyra* by 9.3 pp and *lake* by 0.7 pp. That is a modelling choice, not an error, but report which one you used.
+- **Bugs this comparison found.** It found three places where dietmix's model differed from MixSIAR's JAGS code: the prior on continuous-covariate slopes, the residual-only error structure, and the process variance under concentration dependence. All three were fixed before the runs above (see `CHANGELOG.md`).
+
+To reproduce, run `bash validation/run_validation.sh`. It needs R with MixSIAR and JAGS, Python and Node.js. The full tables are in `validation/results/`.
+
+**Differences from MixSIAR**
+
+- **Raw source samples.** When sources are given as individual samples, dietmix summarises them to mean, SD and n (MixSIAR's `"means"` source model). MixSIAR's `"raw"` mode estimates the full source covariance instead (the `MixSIAR raw` rows in `validation/results/summary.csv`).
+- **Source factors.** Sources whose values differ by a factor level (MixSIAR `source_factors`, e.g. the wolves example) are not supported. Fit separate models per level instead.
+- **Sampler.** dietmix uses NUTS instead of JAGS's Gibbs sampler. It is the same posterior, explored more efficiently. R̂ and ESS are always reported.
+
+The Python and browser engines are also checked against each other on the Primorye–Korea data set ([`docs/cross_validation_js_vs_python.csv`](docs/cross_validation_js_vs_python.csv)). `tests/` holds unit tests:
+
+- recovery of known diet proportions from simulated data;
+- analytic gradients checked against finite differences;
+- R̂, ESS and PSIS-LOO against reference values;
+- radiocarbon calibration;
+- agreement between the Python and JavaScript engines.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `index.html` | the app (built from `browser/src` by `scripts/build_browser.py`) |
+| `engine/dietmix-engine.js` | browser engine, stand-alone (same file as `browser/src/engine.js`) |
+| `browser/src/` | app sources: engine, charts, UI, styles, page template |
+| `scripts/dietmix/` | Python engine (model, NUTS, diagnostics, radiocarbon, figures, report) |
+| `scripts/*.py` | command-line runner, app builder, template writer, MixSIAR exporter |
+| `assets/` | blank template and synthetic example workbook |
+| `examples/` | Primorye–Korea input workbook and result summary |
+| `docs/` | input format, model, interpretation (Korean); QR code and printable share card |
+| `validation/` | comparison with R MixSIAR: scripts and results |
+| `tests/` | unit tests (`python -m unittest discover -s tests`) |
+| `TERMS.md` | terms of use (Korean / English) |
+
+After editing anything in `browser/src`, rebuild the app with `python scripts/build_browser.py`. The test workflow checks that `index.html` is up to date.
+
+## Publishing on GitHub Pages
+
+The public web address comes from GitHub Pages, which is free for public repositories and needs no server or sign-up.
+
+1. Open the repository on GitHub, then go to **Settings → Pages**.
+2. Under "Build and deployment", set **Source** = *Deploy from a branch*, **Branch** = `main`, folder = `/ (root)`, and save.
+3. Wait a minute or two. The app is then live at **https://rlawlsdn2456.github.io/dietmix/**, the address the QR code points to.
+
+The repository must be public: Pages for a private repository needs a paid GitHub plan. In **Settings → General → Features** you can also turn on Issues for bug reports. Under **About** (the gear icon on the repository page) you can set the website to the Pages address and add topics such as `stable-isotopes`, `mixsiar`, `bayesian` and `archaeology`, so others can find the tool.
+
+## Example data
+
+`examples/` contains the input workbook and result summary used in:
+
+> 김진우·최경철, 「연해주 지역의 시대별 생업양상의 변화와 특성 연구 ―동위원소 기반 고식단 자료를 중심으로―」 (submitted to 『한국고고학보』).
+
+The consumer and source values in this example are compiled from published studies. The paper and its supplementary table list the full sources.
+
+## How to cite
+
+If you use dietmix, please cite the software (see `CITATION.cff`) and the original MixSIAR paper:
+
+- Kim, J. (2026). *dietmix: browser-based Bayesian isotope mixing model* (Version 0.4.0) [Computer software]. https://github.com/rlawlsdn2456/dietmix
+- Stock, B. C., Jackson, A. L., Ward, E. J., Parnell, A. C., Phillips, D. L., & Semmens, B. X. (2018). Analyzing mixing systems using a new generation of Bayesian tracer mixing models. *PeerJ*, 6, e5096.
+
+Calibration curves:
+
+- Reimer, P. J. et al. (2020). The IntCal20 Northern Hemisphere radiocarbon age calibration curve (0–55 cal kBP). *Radiocarbon*, 62(4), 725–757.
+- Heaton, T. J. et al. (2020). Marine20 — the marine radiocarbon age calibration curve (0–55,000 cal BP). *Radiocarbon*, 62(4), 779–820.
+
+## Licence and terms of use
+
+MIT (see `LICENSE`): anyone may use, copy, modify and redistribute dietmix, including commercially, as long as the copyright and permission notice are kept. The plain-language terms of use, covering data privacy, the absence of warranty and citation, are in [`TERMS.md`](TERMS.md). The IntCal20 and Marine20 curve data and the other third-party material listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) remain the work of their authors.

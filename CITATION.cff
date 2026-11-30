@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, together with Stock et al. (2018) for the MixSIAR model structure."
+title: "dietmix: browser-based Bayesian isotope mixing model"
+version: "0.4.0"
+date-released: "2026-11-20"
+license: MIT
+repository-code: "https://github.com/rlawlsdn2456/dietmix"
+url: "https://rlawlsdn2456.github.io/dietmix/"
+authors:
+  - family-names: "Kim"
+    given-names: "Jinwoo"
+    affiliation: "National Research Institute of Gaya Cultural Heritage"
+keywords:
+  - stable isotopes
+  - Bayesian mixing model
+  - MixSIAR
+  - palaeodiet
+  - zooarchaeology
+references:
+  - type: article
+    title: "Analyzing mixing systems using a new generation of Bayesian tracer mixing models"
+    authors:
+      - family-names: "Stock"
+        given-names: "Brian C."
+      - family-names: "Jackson"
+        given-names: "Andrew L."
+      - family-names: "Ward"
+        given-names: "Eric J."
+      - family-names: "Parnell"
+        given-names: "Andrew C."
+      - family-names: "Phillips"
+        given-names: "Donald L."
+      - family-names: "Semmens"
+        given-names: "Brice X."
+    journal: "PeerJ"
+    volume: 6
+    start: "e5096"
+    year: 2018

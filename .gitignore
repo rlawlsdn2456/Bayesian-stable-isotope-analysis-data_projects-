@@ -1,7 +1,6 @@
 __pycache__/
-*.py[cod]
-dist/
-_site/
-.venv/
+*.pyc
 *_결과/
 run.pkl
+.DS_Store
+validation/work/

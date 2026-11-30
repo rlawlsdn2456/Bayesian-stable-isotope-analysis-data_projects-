@@ -1,33 +1,24 @@
 # Changelog
 
-### 미출시
+## 0.4.0 (2026-11-20)
 
-- **사전·사후분포 밀도 값**: 그림에 y축(확률밀도) 눈금을 추가하고, 밀도 값 자체를 결과 엑셀의 새 `사전사후_밀도` 시트(분석·수준·식이원·기여도 x·사전밀도·사후밀도, 121개 격자점)와 `summary.json`의 `density` 항목으로 내보냄. 사전밀도는 Dirichlet(α) 주변분포 Beta(α_k, Σα−α_k), 사후밀도는 MCMC 표본의 반사 가우스 KDE.
+- **Validated against R MixSIAR 3.1.12 (JAGS 4.3.2).** Five models are fitted with identical inputs in MixSIAR, the dietmix Python engine and the dietmix browser engine: four MixSIAR example datasets (killer whale, Palmyra, lake, geese) and one archaeological model (Primorye coastal humans). Scripts and result tables are in `validation/`.
+- **Three model details now match MixSIAR's `write_JAGS_model` exactly.** The comparison found them by reading the JAGS models MixSIAR writes.
+  - **Continuous covariate.** The slope prior is now N(0, variance 1000) (`dnorm(0, .001)`); it was N(0, 1).
+  - **Residual-only error (`resid`).** The model is now a multivariate normal with a full precision matrix and a Wishart(I, n.iso + 1) prior on the per-mil scale (`dwish(I, n.iso+1)`), so it estimates the correlation between isotopes. It was independent per-isotope precisions with Gamma(0.001, 0.001) priors.
+  - **Concentration-dependent models.** The process variance now uses p² (MixSIAR `p2`); it used the concentration-weighted proportions.
 
-### 식단 기여도 도구 0.3.0: 시각화·개체별 식단·지도 (2026-09-24)
+  Models with `resid*process` or `process` error and no continuous covariate are unchanged.
+- **NUTS for every model.** Concentration-dependent models used an adaptive Metropolis sampler that mixed poorly on the geese example (ESS 16–50 of 3,000). Both engines now have the analytic gradient of the concentration-weighted mean, so these models also use NUTS (R̂ 1.03 at `normal`, where JAGS reaches 1.18). A new test checks that the Python and browser engines give the same log posterior and gradient for every error structure.
+- **Prior and posterior densities.** The prior/posterior plots now show a density axis, and the density values themselves are exported: a `사전사후_밀도` sheet in the results workbook (analysis, level, source, x, Dirichlet-marginal Beta prior density, posterior reflected-KDE density on a 121-point grid) and a `density` block per analysis in the JSON summary.
+- **Python engine included.** `scripts/dietmix` (NumPy NUTS sampler, the same model as the browser engine) and the command-line runner `scripts/run_diet_analysis.py`, so analyses can be scripted and the browser results reproduced.
+- **Public web app.** dietmix is published with GitHub Pages at https://rlawlsdn2456.github.io/dietmix/. It needs no sign-up and runs on phones too.
+  - The app now has an "이용 안내와 라이선스" section and a header bar with links to the source, the offline download and the terms of use.
+  - The page has description and Open Graph tags, so shared links show a title and summary.
+  - `docs/qr-dietmix.png`/`.svg` is a QR code for the site, and `docs/dietmix-share-card.png` is a printable card. `TERMS.md` gives the terms of use in Korean and English.
+- `index.html` no longer opens with a preloaded data set. The built-in synthetic example and the input template are still available in the app, and `examples/` holds the Primorye–Korea workbook.
+- Tests (`tests/test_dietmix.py`) and a GitHub Actions workflow that runs them and checks that `index.html` matches `browser/src`.
 
-- **사전·사후분포 그림**: 분석마다 Dirichlet 사전분포의 주변분포와 사후분포(KDE)를 식이원별로 겹쳐 보여 주고, 사후 식단비율 쌍 그림(pairs plot)과 상관계수를 추가.
-- **개체별 식단**: 개체(시료ID) 무작위효과 모형(Jia et al. 2026 방식)을 자동 계획과 분석 추가 화면에 추가. 개체마다 막대 하나인 누적 막대그래프, 개체 정보·동위원소·중앙값·95% 구간이 든 표, 결과 엑셀의 `개체별_식단` 시트. 수준이 많은 무작위효과는 한 번의 우도 계산으로 모든 수준을 갱신해 수백 명도 빠르게 적합합니다.
-- **지도(GIS)**: Natural Earth 기반 동북아 기본도를 내장해 유적별 동위원소 평균, 지역·유적·개체 평균 식단 원그래프를 지도에 표시(이동·확대, 지역 비교 막대·표). 새 `유적좌표` 시트(유적, 위도, 경도, `[지역중심] 지역명`)와 `지역`·`위도`·`경도`·`연대 중앙값(CE)` 열. 보고서와 결과 엑셀(`지도_지역비교`)에도 들어갑니다.
-- 분석 추가 화면에 소비자 조건(예: `지역=만주`)과 개체별 식단 선택. 수준이 12개를 넘는 요인은 쌍별 차이 표를 생략하고, 연대(CE) 연속효과 축을 BCE/CE로 표시.
-- `scripts/import_neasia_db.py`: 동북아 4개 지역 동위원소 통합 DB를 입력 엑셀로 변환(야생초식동물은 사슴류·멧돼지만, 가축은 `사용=아니오`로 두어 나중에 켤 수 있음, 해양어패류·해양포유류·담수어 분리, Jia et al. 2026 TDF).
-- **표본추출기를 NUTS(기울기 기반 No-U-Turn)로 교체**: 식이원이 동위원소보다 많고 소비자가 많을 때 무작위보행 Metropolis가 수렴하지 못하던 문제(R̂ 2–10)를 해결(같은 모형에서 R̂ 1.01). 해석적 기울기, 밀집/대각 질량행렬 적응, Python·JavaScript 모두 적용. 농도의존 모형은 기존 Metropolis 사용.
-- TDF 보정 후 거의 같은 위치의 식이원 쌍을 점검 단계에서 경고하고, 수렴 실패 시 체인별 사후 중앙값 표와 다봉 여부 안내를 보고서에 추가. 동북아 변환기의 분석설정에 `C3계 육상자원`·`해양자원` 결합 결과 추가.
-- 동북아 변환기 기본값: C3작물과 야생동물(사슴·멧돼지)은 TDF 보정 후 위치가 같아(δ13C −19.3, δ15N 8.9) 요인 모형이 다봉이 되므로 `C3계 육상자원`으로 미리 묶음(`--split-c3-wild`로 분리 가능, 식이원분류 시트에서도 되돌릴 수 있음). 이렇게 하면 지역별 모형이 R̂ 1.01로 수렴.
-- 동북아 변환기의 분석설정을 지역별 모형(기본모형·시기별·성별·개체별, 지역에 맞는 식이원)으로 바꾸고, 보고서와 앱 지도에 **지역별 기본모형 비교**(지도·구간 그림·표)를 추가. 네 지역을 한 모형에 넣은 지역 요인 모형은 식이원 구성이 지역마다 달라야 하는데 하나로 강요되어 다봉·비현실적 해(내륙 몽골에 해양어류)를 냈음.
-- 수정: 식물과 동물을 한 식이원으로 묶을 때 구성 식이원의 기본 TDF를 묶은 식이원의 유형으로 고르던 오류(구성 식이원 각자의 유형을 씀). 수렴하지 않은 모형(R̂ > 1.1)은 요약 문장에서 차이를 주장하지 않고 해석 보류로 표시.
-- `run.pkl` 저장은 `--save-run`을 줄 때만(대용량 방지).
-- 결과 엑셀을 압축 저장해 크기를 줄임. 값이 빈 식이원요약 행(자리표시)은 건너뜀.
+## 0.3.0 (2026-11-19)
 
-### 식단 기여도 도구 0.2.0: 식이원 편집 (2026-09-24)
-
-- 새 `식이원분류` 시트: 식이원 묶기(합친 표본 기준으로 평균·SD·n 재계산), 제외, 식물/동물 유형 지정. 묶은 식이원의 TDF는 묶은 이름으로 지정하거나 구성 식이원 TDF를 n 가중으로 합칩니다.
-- 브라우저 앱에 **식이원 편집** 화면 추가: 문헌값 식이원(담수어·해양포유류 등) 추가·수정·삭제, 사용 여부, 분류 이름, 유형, TDF 수정, 편집한 입력 엑셀 저장.
-- 분석설정의 식이원·식이원결합에 적은 원래 이름을 묶은 이름으로 자동 연결. Python·JavaScript 엔진의 결과 일치 시험 추가.
-
-### 동위원소 식단 기여도 분석 도구 (2026-09-24)
-
-- `skills/isotope-diet-mixing` 추가: 엑셀 입력 → 콜라겐 품질관리·탄화·Suess 보정·IntCal20/Marine20 연대 보정 → MixSIAR 구조의 베이지안 혼합모형(고정·무작위·연속효과, 3가지 오차구조, 농도의존, 사후 식이원 결합) → R̂·ESS·Geweke·PSIS-LOO → 한국어 HTML 보고서·XLSX·JSON·그림.
-- 열 구성을 보고 성별·연령단계·병리·시기·연대구간·종·매장유형·유적 비교와 보정연대·연령·신장 연속효과 모형을 자동 구성하고, 같은 개체의 기본모형과 LOO로 비교.
-- 같은 엔진의 브라우저 단일 파일 앱, Claude 스킬(`SKILL.md`), MixSIAR(R) 교차검증용 입력 내보내기. [사용 안내](docs/DIET_MIXING.md)
-
+- First stand-alone release of the browser app (`index.html`) and engine (`engine/dietmix-engine.js`).
